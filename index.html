@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="Theo dõi chỉ tiêu KPI hàng ngày và Dư/Nợ lũy kế">
+  <title>Daily Target &amp; Rollover Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ===== Login Screen ===== -->
+  <div class="login-screen" id="loginScreen">
+    <form class="card login-card" id="loginForm" autocomplete="on" novalidate>
+      <div class="login-head">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        </div>
+        <div>
+          <h1>Daily Target &amp; Rollover</h1>
+          <p class="sub">Đăng nhập để tiếp tục</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="loginUser">Tên đăng nhập</label>
+        <input id="loginUser" name="username" type="text" autocomplete="username" placeholder="Nhập tên đăng nhập" required>
+      </div>
+
+      <div class="form-group">
+        <label for="loginPass">Mật khẩu</label>
+        <div class="pass-wrap">
+          <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+          <button type="button" class="icon-btn" id="togglePassBtn" aria-label="Hiện/ẩn mật khẩu" title="Hiện/ẩn mật khẩu">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" id="rememberMe" checked>
+        <span>Ghi nhớ đăng nhập trên thiết bị này</span>
+      </label>
+
+      <div class="form-error" id="loginError" hidden></div>
+
+      <button type="submit" class="btn primary login-submit" id="loginSubmitBtn">Đăng nhập</button>
+      <div class="login-sync muted small" id="loginSyncNote" hidden></div>
+    </form>
+  </div>
+
+  <!-- ===== Main App ===== -->
+  <div class="app" id="appRoot" hidden>
+    <!-- ===== Top bar ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        </div>
+        <div>
+          <h1>Daily Target &amp; Rollover</h1>
+          <p class="sub">Theo dõi chỉ tiêu KPI hàng ngày</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="today-label" id="todayLabel"></div>
+        <button type="button" class="pill-btn sync-pill" id="syncBtn" title="Đồng bộ dữ liệu">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncText">Lưu cục bộ</span>
+        </button>
+        <button type="button" class="pill-btn admin-pill" id="adminBtn" hidden title="Quản trị hệ thống">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Quản trị
+        </button>
+        <button type="button" class="pill-btn user-pill" id="accountBtn" title="Đổi mật khẩu">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+          <span id="userDisplay"></span>
+        </button>
+        <button type="button" class="pill-btn logout-pill" id="logoutBtn" title="Đăng xuất">Đăng xuất</button>
+      </div>
+    </header>
+
+    <!-- Admin viewing another user banner -->
+    <div class="view-banner" id="viewBanner" hidden>
+      <span id="viewBannerText"></span>
+      <button type="button" class="btn small-btn" id="backToSelfBtn">Quay lại dữ liệu của tôi</button>
+    </div>
+
+    <!-- ===== Dashboard ===== -->
+    <section class="dashboard" aria-label="Tổng quan">
+      <div class="card balance-card" id="balanceCard">
+        <div class="label">Tổng dư/nợ hiện tại</div>
+        <div class="big" id="currentBalance">0</div>
+        <div class="hint" id="currentHint"></div>
+      </div>
+
+      <div class="card stat-card">
+        <label class="label" for="targetInput">Chỉ tiêu mỗi ngày</label>
+        <div class="stepper">
+          <button type="button" class="step-btn" data-field="target" data-delta="-1" aria-label="Giảm chỉ tiêu">−</button>
+          <input id="targetInput" type="number" inputmode="decimal" step="any">
+          <button type="button" class="step-btn" data-field="target" data-delta="1" aria-label="Tăng chỉ tiêu">+</button>
+        </div>
+        <div class="hint">Áp dụng cho ngày không đặt chỉ tiêu riêng</div>
+      </div>
+
+      <div class="card stat-card">
+        <label class="label" for="initialInput">Số dư ban đầu</label>
+        <div class="stepper">
+          <button type="button" class="step-btn" data-field="initialBalance" data-delta="-1" aria-label="Giảm số dư ban đầu">−</button>
+          <input id="initialInput" type="number" inputmode="decimal" step="any">
+          <button type="button" class="step-btn" data-field="initialBalance" data-delta="1" aria-label="Tăng số dư ban đầu">+</button>
+        </div>
+        <div class="hint">Dư/nợ trước ngày đầu tiên</div>
+      </div>
+
+      <div class="card stat-card progress-card">
+        <div class="label">Tiến độ</div>
+        <div class="mini-stats" id="miniStats"></div>
+      </div>
+    </section>
+
+    <!-- ===== Chart ===== -->
+    <section class="card chart-card">
+      <div class="card-head">
+        <h2>Biến động Dư/Nợ lũy kế</h2>
+        <span class="muted small" id="chartRange"></span>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <svg id="chart" role="img" aria-label="Biểu đồ Dư/Nợ lũy kế"></svg>
+        <div class="chart-tip" id="chartTip" hidden></div>
+        <div class="chart-empty" id="chartEmpty" hidden>Chưa có dữ liệu. Hãy nhập “Đã thực hiện” cho ít nhất một ngày.</div>
+      </div>
+    </section>
+
+    <!-- ===== Table ===== -->
+    <section class="card table-card">
+      <div class="toolbar">
+        <div class="filters" id="weekFilters" role="tablist" aria-label="Lọc theo tuần"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="customDateBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+            Nhập theo ngày
+          </button>
+          <button type="button" class="btn" id="addWeekBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Thêm tuần mới
+          </button>
+          <button type="button" class="btn" id="openBackupBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Sao lưu
+          </button>
+          <button type="button" class="btn" id="exportBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            Xuất Excel
+          </button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="kpi-table">
+          <thead>
+            <tr>
+              <th class="col-week">Tuần</th>
+              <th class="col-date">Ngày</th>
+              <th class="col-dow">Thứ</th>
+              <th class="col-done"><span class="long">Đã thực hiện</span><span class="short">Đã TH</span></th>
+              <th class="num"><span class="long">Dư/Nợ trong ngày</span><span class="short">Trong ngày</span></th>
+              <th class="num"><span class="long">Dư/Nợ từ hôm trước</span><span class="short">Hôm trước</span></th>
+              <th class="num"><span class="long">Dư/Nợ lũy kế</span><span class="short">Lũy kế</span></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="table-note">Bấm vào ô <b>Đã thực hiện</b> để nhập nhanh hoặc dùng nút <b>Nhập theo ngày</b> để nhập/đặt chỉ tiêu riêng cho bất kỳ ngày nào. Nhấn <kbd>Enter</kbd> / <kbd>↓</kbd> để sang ngày kế tiếp.</p>
+    </section>
+
+    <!-- ===== Settings ===== -->
+    <details class="card settings">
+      <summary>Cài đặt &amp; dữ liệu</summary>
+      <div class="settings-body">
+        <label class="field">
+          <span>Ngày bắt đầu (tự chuyển về Thứ 2 của tuần)</span>
+          <input type="date" id="startDateInput">
+        </label>
+        <div class="btn-row">
+          <button type="button" class="btn" id="removeWeekBtn">Xóa tuần cuối</button>
+          <button type="button" class="btn" id="settingsBackupBtn">Sao lưu dữ liệu…</button>
+          <label class="btn" tabindex="0">Khôi phục (.json)<input type="file" id="restoreInput" accept="application/json,.json" hidden></label>
+          <button type="button" class="btn danger" id="resetBtn">Xóa toàn bộ dữ liệu</button>
+        </div>
+      </div>
+    </details>
+
+    <footer class="foot" id="footNote">Dữ liệu tự động lưu cục bộ và đồng bộ khi kết nối Cloud Database.</footer>
+  </div>
+
+  <!-- ===== Modal: Nhập chỉ tiêu theo ngày tự chọn ===== -->
+  <div class="modal-backdrop" id="customDateModal" hidden>
+    <form class="card modal" id="customDateForm" novalidate>
+      <div class="modal-head">
+        <h3>Nhập chỉ tiêu theo ngày</h3>
+        <button type="button" class="icon-btn modal-close" data-close="customDateModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="cdDate">Chọn ngày</label>
+          <input id="cdDate" type="date" required>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="cdDone">Đã thực hiện</label>
+            <input id="cdDone" type="number" inputmode="decimal" step="any" placeholder="Để trống nếu chưa nhập">
+          </div>
+          <div class="form-group">
+            <label for="cdTarget">Chỉ tiêu riêng ngày này</label>
+            <input id="cdTarget" type="number" inputmode="decimal" step="any" placeholder="Mặc định">
+          </div>
+        </div>
+        <div class="preview-box" id="cdPreview"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="customDateModal">Hủy</button>
+        <button type="submit" class="btn primary">Lưu ngày này</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ===== Modal: Sao lưu nâng cao ===== -->
+  <div class="modal-backdrop" id="backupModal" hidden>
+    <form class="card modal" id="backupForm" novalidate>
+      <div class="modal-head">
+        <h3>Sao lưu dữ liệu</h3>
+        <button type="button" class="icon-btn modal-close" data-close="backupModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Phạm vi sao lưu</label>
+          <div class="radio-group">
+            <label class="radio-card">
+              <input type="radio" name="bkScope" value="all" checked>
+              <div>
+                <b>Sao lưu toàn bộ</b>
+                <span>Toàn bộ các ngày, cấu hình chỉ tiêu và số dư ban đầu</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="bkScope" value="range">
+              <div>
+                <b>Theo mốc thời gian (Từ ngày – Đến ngày)</b>
+                <span>Chỉ sao lưu dữ liệu trong khoảng ngày tự chọn</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="bkRangeBox" hidden>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="bkFrom">Từ ngày</label>
+              <input id="bkFrom" type="date">
+            </div>
+            <div class="form-group">
+              <label for="bkTo">Đến ngày</label>
+              <input id="bkTo" type="date">
+            </div>
+          </div>
+          <div class="quick-range">
+            <button type="button" class="chip" data-qrange="week">Tuần này</button>
+            <button type="button" class="chip" data-qrange="month">Tháng này</button>
+            <button type="button" class="chip" data-qrange="30d">30 ngày gần nhất</button>
+            <button type="button" class="chip" data-qrange="entered">Các ngày đã nhập</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Định dạng tải về</label>
+          <div class="format-row">
+            <label class="chip-radio"><input type="radio" name="bkFormat" value="json" checked><span>File sao lưu (.json)</span></label>
+            <label class="chip-radio"><input type="radio" name="bkFormat" value="xlsx"><span>Báo cáo Excel (.xlsx)</span></label>
+          </div>
+        </div>
+
+        <div class="preview-box" id="bkPreview"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="backupModal">Đóng</button>
+        <button type="submit" class="btn primary">Tải xuống</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ===== Modal: Đổi mật khẩu ===== -->
+  <div class="modal-backdrop" id="passwordModal" hidden>
+    <form class="card modal" id="passwordForm" novalidate>
+      <div class="modal-head">
+        <h3>Đổi mật khẩu</h3>
+        <button type="button" class="icon-btn modal-close" data-close="passwordModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="pwOld">Mật khẩu hiện tại</label>
+          <input id="pwOld" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="form-group">
+          <label for="pwNew">Mật khẩu mới</label>
+          <input id="pwNew" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="form-group">
+          <label for="pwConfirm">Xác nhận mật khẩu mới</label>
+          <input id="pwConfirm" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="form-error" id="pwError" hidden></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="passwordModal">Hủy</button>
+        <button type="submit" class="btn primary">Cập nhật</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ===== Modal: Quản trị (Admin) ===== -->
+  <div class="modal-backdrop" id="adminModal" hidden>
+    <div class="card modal modal-lg">
+      <div class="modal-head">
+        <h3>Quản trị hệ thống</h3>
+        <button type="button" class="icon-btn modal-close" data-close="adminModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button type="button" class="tab-btn active" data-atab="users">Tài khoản</button>
+        <button type="button" class="tab-btn" data-atab="cloud">Database &amp; Đồng bộ</button>
+      </div>
+      <div class="modal-body">
+        <!-- Tab: Users -->
+        <div id="atabUsers">
+          <div class="user-list" id="adminUserList"></div>
+          <hr class="sep">
+          <form id="createUserForm" class="create-user-form" novalidate>
+            <div class="label">Thêm tài khoản mới</div>
+            <div class="form-grid-3">
+              <input id="newUsername" type="text" placeholder="Tên đăng nhập" required>
+              <input id="newPassword" type="password" placeholder="Mật khẩu (≥ 6 ký tự)" required>
+              <select id="newRole">
+                <option value="user">Thành viên</option>
+                <option value="admin">Quản trị (Admin)</option>
+              </select>
+            </div>
+            <div class="form-error" id="createUserError" hidden></div>
+            <button type="submit" class="btn primary">Tạo tài khoản</button>
+          </form>
+        </div>
+
+        <!-- Tab: Cloud DB -->
+        <div id="atabCloud" hidden>
+          <form id="cloudConfigForm" novalidate>
+            <div class="form-group">
+              <label for="cloudProvider">Nhà cung cấp Database Cloud</label>
+              <select id="cloudProvider">
+                <option value="none">Chưa kết nối (chỉ lưu trên thiết bị này)</option>
+                <option value="firebase">Firebase Realtime Database (liên kết tài khoản Google)</option>
+                <option value="supabase">Supabase (PostgreSQL)</option>
+              </select>
+            </div>
+
+            <div id="cloudFirebaseFields" hidden>
+              <div class="form-group">
+                <label for="firebaseUrlInput">Firebase Realtime Database URL</label>
+                <input id="firebaseUrlInput" type="url" placeholder="https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app">
+              </div>
+              <p class="help-box">Tạo dự án miễn phí tại <b>console.firebase.google.com</b> → mục <b>Realtime Database</b> → Tạo database và dán đường dẫn URL vào ô trên.</p>
+            </div>
+
+            <div id="cloudSupabaseFields" hidden>
+              <div class="form-group">
+                <label for="supabaseUrlInput">Supabase Project URL</label>
+                <input id="supabaseUrlInput" type="url" placeholder="https://xxxx.supabase.co">
+              </div>
+              <div class="form-group">
+                <label for="supabaseKeyInput">Supabase Anon Public Key</label>
+                <input id="supabaseKeyInput" type="text" placeholder="eyJhbGciOi...">
+              </div>
+              <p class="help-box">Tạo bảng trong SQL Editor: <code>create table if not exists kpi_store (key text primary key, value jsonb, updated_at timestamptz default now());</code></p>
+            </div>
+
+            <div class="form-error" id="cloudError" hidden></div>
+            <div class="btn-row" style="margin-top:12px">
+              <button type="button" class="btn" id="testCloudBtn">Kiểm tra kết nối</button>
+              <button type="submit" class="btn primary">Lưu &amp; Đồng bộ ngay</button>
+              <button type="button" class="btn" id="downloadCfgBtn">Tải config.js (cho GitHub)</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="cloud-db.js"></script>
+  <script src="xlsx-lite.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
