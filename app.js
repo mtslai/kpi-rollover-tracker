@@ -343,7 +343,7 @@
    *   Dư/Nợ từ hôm trước   = Dư/Nợ lũy kế của ngày (đã nhập) liền trước, ngày đầu = Số dư ban đầu
    *   Dư/Nợ lũy kế         = Dư/Nợ từ hôm trước + Dư/Nợ trong ngày
    */
-  const isDayDone = (r) => r != null && r.done != null && (r.diff >= 0 || r.cum === 0);
+  const isDayDone = (r) => r != null && r.done != null && r.cum >= 0;
 
   function computeFor(data) {
     const baseTarget = data.target;
