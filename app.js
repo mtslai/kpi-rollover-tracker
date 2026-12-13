@@ -343,6 +343,8 @@
    *   Dư/Nợ từ hôm trước   = Dư/Nợ lũy kế của ngày (đã nhập) liền trước, ngày đầu = Số dư ban đầu
    *   Dư/Nợ lũy kế         = Dư/Nợ từ hôm trước + Dư/Nợ trong ngày
    */
+  const isDayDone = (r) => r != null && r.done != null && (r.diff >= 0 || r.cum === 0);
+
   function computeFor(data) {
     const baseTarget = data.target;
     let prev = data.initialBalance;
@@ -381,7 +383,7 @@
         w.totalTarget = round(w.totalTarget + r.target);
         w.endCum = r.cum;
         w.entered++;
-        if (r.diff >= 0) w.hit++;
+        if (isDayDone(r)) w.hit++;
       }
     }
     const multiYear = new Set(weeks.map((w) => w.year)).size > 1;
@@ -453,7 +455,7 @@
     if (document.activeElement !== ii) ii.value = state.initialBalance;
 
     const entered = calc.rows.filter((r) => r.done != null);
-    const hit = entered.filter((r) => r.diff >= 0).length;
+    const hit = entered.filter((r) => isDayDone(r)).length;
     const total = entered.reduce((s, r) => s + r.done, 0);
     const avg = entered.length ? total / entered.length : null;
     $('#miniStats').innerHTML = `
@@ -526,7 +528,7 @@
       const st = tr.querySelector('.c-status');
       if (st) {
         if (r.done == null) st.innerHTML = '';
-        else if (r.diff >= 0) st.innerHTML = '<span class="status-badge ok">Hoàn thành</span>';
+        else if (isDayDone(r)) st.innerHTML = '<span class="status-badge ok">Hoàn thành</span>';
         else st.innerHTML = '<span class="status-badge fail">Chưa hoàn thành</span>';
       }
     });
@@ -938,7 +940,7 @@
         w.totalTarget = round(w.totalTarget + r.target);
         w.endCum = r.cum;
         w.entered++;
-        if (r.diff >= 0) w.hit++;
+        if (isDayDone(r)) w.hit++;
       }
     }
     const multiYear = new Set(weeks.map((w) => w.year)).size > 1;
@@ -1006,7 +1008,7 @@
       for (const r of w.rows) {
         const statusCell = r.done == null
           ? cell('', S.TEXT_CENTER)
-          : (r.diff >= 0 ? cell('Hoàn thành', S.STATUS_OK) : cell('Chưa hoàn thành', S.STATUS_FAIL));
+          : (isDayDone(r) ? cell('Hoàn thành', S.STATUS_OK) : cell('Chưa hoàn thành', S.STATUS_FAIL));
         rows.push([
           cell(w.label, S.TEXT_CENTER),
           cell(fmtDate(r.date, true), S.TEXT_CENTER),
