@@ -453,6 +453,46 @@ kbd {
 .sep { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
 .create-user-form { display: flex; flex-direction: column; gap: 10px; }
 
+/* ---------- Statistics Modal ---------- */
+.stats-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.st-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.st-box.highlight {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.st-box .st-lbl { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.st-box .st-val { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.st-box .st-sub { font-size: .75rem; color: var(--muted); }
+
+.stats-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 260px;
+}
+.st-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.st-table th {
+  position: sticky; top: 0; background: var(--card); text-align: left;
+  font-size: .7rem; text-transform: uppercase; color: var(--muted);
+  padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.st-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.st-table tr:last-child td { border-bottom: none; }
+.st-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.st-empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: .88rem; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
@@ -506,6 +546,7 @@ kbd {
   .table-note { padding: 10px 12px 6px; }
 
   .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+  .stats-kpis { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 480px) {

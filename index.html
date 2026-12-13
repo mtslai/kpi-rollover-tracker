@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#4f46e5">
   <meta name="description" content="Theo dõi chỉ tiêu KPI hàng ngày và Dư/Nợ lũy kế">
   <title>Daily Target &amp; Rollover Tracker</title>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <!-- ===== Login Screen ===== -->
@@ -177,11 +177,11 @@
     <details class="card settings">
       <summary>Cài đặt &amp; dữ liệu</summary>
       <div class="settings-body">
-        <label class="field">
-          <span>Ngày bắt đầu (tự chuyển về Thứ 2 của tuần)</span>
-          <input type="date" id="startDateInput">
-        </label>
         <div class="btn-row">
+          <button type="button" class="btn primary" id="openStatsBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            Thống kê chỉ tiêu
+          </button>
           <button type="button" class="btn" id="removeWeekBtn">Xóa tuần cuối</button>
           <button type="button" class="btn" id="settingsBackupBtn">Sao lưu dữ liệu…</button>
           <label class="btn" tabindex="0">Khôi phục (.json)<input type="file" id="restoreInput" accept="application/json,.json" hidden></label>
@@ -286,6 +286,64 @@
         <button type="submit" class="btn primary">Tải xuống</button>
       </div>
     </form>
+  </div>
+
+  <!-- ===== Modal: Thống kê chỉ tiêu ===== -->
+  <div class="modal-backdrop" id="statsModal" hidden>
+    <div class="card modal modal-lg">
+      <div class="modal-head">
+        <h3>Thống kê chỉ tiêu đã thực hiện</h3>
+        <button type="button" class="icon-btn modal-close" data-close="statsModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-tabs" id="statsTabs">
+        <button type="button" class="tab-btn active" data-smode="week">Theo Tuần</button>
+        <button type="button" class="tab-btn" data-smode="month">Theo Tháng</button>
+        <button type="button" class="tab-btn" data-smode="year">Theo Năm</button>
+        <button type="button" class="tab-btn" data-smode="custom">Tùy chọn</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-picker" id="stPickerWeek">
+          <div class="form-group">
+            <label for="stWeekSelect">Chọn tuần</label>
+            <select id="stWeekSelect"></select>
+          </div>
+        </div>
+        <div class="stats-picker" id="stPickerMonth" hidden>
+          <div class="form-group">
+            <label for="stMonthInput">Chọn tháng</label>
+            <input id="stMonthInput" type="month">
+          </div>
+        </div>
+        <div class="stats-picker" id="stPickerYear" hidden>
+          <div class="form-group">
+            <label for="stYearSelect">Chọn năm</label>
+            <select id="stYearSelect"></select>
+          </div>
+        </div>
+        <div class="stats-picker" id="stPickerCustom" hidden>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="stFrom">Từ ngày</label>
+              <input id="stFrom" type="date">
+            </div>
+            <div class="form-group">
+              <label for="stTo">Đến ngày</label>
+              <input id="stTo" type="date">
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-kpis" id="stKpis"></div>
+        <div class="stats-table-wrap" id="stTableWrap"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="stExportBtn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          Xuất Excel kỳ này
+        </button>
+        <button type="button" class="btn primary" data-close="statsModal">Đóng</button>
+      </div>
+    </div>
   </div>
 
   <!-- ===== Modal: Đổi mật khẩu ===== -->
@@ -394,9 +452,9 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=5"></script>
-  <script src="cloud-db.js?v=5"></script>
-  <script src="xlsx-lite.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="cloud-db.js?v=6"></script>
+  <script src="xlsx-lite.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

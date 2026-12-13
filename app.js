@@ -463,8 +463,6 @@
       <div><b>${entered.length ? Math.round((hit / entered.length) * 100) + '%' : '—'}</b><span>Đạt chỉ tiêu (${hit} ngày)</span></div>
       <div><b>${avg == null ? '—' : fmt(round(avg))}</b><span>TB / ngày</span></div>
       <div><b>${fmt(round(total))}</b><span>Tổng đã thực hiện</span></div>`;
-
-    $('#startDateInput').value = state.days[0].date;
   }
 
   function renderFilters() {
@@ -1189,7 +1187,7 @@
   }
 
   function switchAdminTab(tab) {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.atab === tab));
+    document.querySelectorAll('#adminModal .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.atab === tab));
     $('#atabUsers').hidden = tab !== 'users';
     $('#atabCloud').hidden = tab !== 'cloud';
   }
@@ -1370,6 +1368,217 @@
     toast('Đã tải config.js — thay thế file này trên GitHub để mọi thiết bị tự kết nối');
   }
 
+  /* ---------------- Statistics Modal ---------------- */
+  let statsMode = 'week';
+
+  function openStatsModal() {
+    // Populate weeks
+    const wkSel = $('#stWeekSelect');
+    const prevWk = wkSel.value;
+    wkSel.innerHTML = calc.weeks.map((w) => {
+      const f = fmtDate(w.rows[0].date, true);
+      const l = fmtDate(w.rows[w.rows.length - 1].date, true);
+      return `<option value="${w.key}">${w.label} (${f} – ${l})</option>`;
+    }).join('');
+    if (prevWk && calc.weeks.some((w) => w.key === prevWk)) {
+      wkSel.value = prevWk;
+    } else if (state.filter !== 'all' && calc.weeks.some((w) => w.key === state.filter)) {
+      wkSel.value = state.filter;
+    } else {
+      const latestWithData = [...calc.weeks].reverse().find((w) => w.entered > 0);
+      wkSel.value = (latestWithData || calc.weeks[calc.weeks.length - 1]).key;
+    }
+
+    // Default month
+    if (!$('#stMonthInput').value) {
+      const refDate = calc.last ? calc.last.date : todayISO();
+      $('#stMonthInput').value = refDate.slice(0, 7);
+    }
+
+    // Populate years
+    const yrSel = $('#stYearSelect');
+    const prevYr = yrSel.value;
+    const years = [...new Set([...calc.rows.map((r) => r.date.slice(0, 4)), todayISO().slice(0, 4)])].sort().reverse();
+    yrSel.innerHTML = years.map((y) => `<option value="${y}">Năm ${y}</option>`).join('');
+    yrSel.value = (prevYr && years.includes(prevYr)) ? prevYr : (calc.last ? calc.last.date.slice(0, 4) : years[0]);
+
+    // Default custom range
+    if (!$('#stFrom').value) $('#stFrom').value = state.days[0].date;
+    if (!$('#stTo').value) $('#stTo').value = state.days[state.days.length - 1].date;
+
+    switchStatsMode(statsMode);
+    openModal('statsModal');
+  }
+
+  function switchStatsMode(mode) {
+    statsMode = mode;
+    document.querySelectorAll('#statsTabs .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.smode === mode));
+    $('#stPickerWeek').hidden = mode !== 'week';
+    $('#stPickerMonth').hidden = mode !== 'month';
+    $('#stPickerYear').hidden = mode !== 'year';
+    $('#stPickerCustom').hidden = mode !== 'custom';
+    renderStats();
+  }
+
+  function getStatsPeriod() {
+    let from = '', to = '', label = '', fileTag = '';
+    if (statsMode === 'week') {
+      const w = calc.weeks.find((x) => x.key === $('#stWeekSelect').value) || calc.weeks[calc.weeks.length - 1];
+      from = w.rows[0].date;
+      to = w.rows[w.rows.length - 1].date;
+      label = `${w.label} (${fmtDate(from, true)} – ${fmtDate(to, true)})`;
+      fileTag = w.key;
+    } else if (statsMode === 'month') {
+      const ym = $('#stMonthInput').value;
+      if (!/^\d{4}-\d{2}$/.test(ym)) return null;
+      const [y, m] = ym.split('-').map(Number);
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      from = `${y}-${pad(m)}-01`;
+      to = `${y}-${pad(m)}-${pad(lastDay)}`;
+      label = `Tháng ${pad(m)}/${y}`;
+      fileTag = `Thang_${y}-${pad(m)}`;
+    } else if (statsMode === 'year') {
+      const y = $('#stYearSelect').value;
+      if (!/^\d{4}$/.test(y)) return null;
+      from = `${y}-01-01`;
+      to = `${y}-12-31`;
+      label = `Năm ${y}`;
+      fileTag = `Nam_${y}`;
+    } else {
+      from = $('#stFrom').value;
+      to = $('#stTo').value;
+      if (!isISODate(from) || !isISODate(to) || from > to) return null;
+      label = `${fmtDate(from, true)} – ${fmtDate(to, true)}`;
+      fileTag = `${from}_${to}`;
+    }
+    const { opening, rows } = getRangeSlice(from, to);
+    const entered = rows.filter((r) => r.done != null);
+    return { from, to, label, fileTag, opening, rows, entered };
+  }
+
+  function renderStats() {
+    const kpis = $('#stKpis');
+    const wrap = $('#stTableWrap');
+    const period = getStatsPeriod();
+    if (!period) {
+      kpis.innerHTML = '';
+      wrap.innerHTML = '<div class="st-empty">Vui lòng chọn khoảng thời gian hợp lệ (Từ ngày ≤ Đến ngày).</div>';
+      return;
+    }
+    const { rows, entered } = period;
+    const totalDone = round(entered.reduce((s, r) => s + r.done, 0));
+    const totalTarget = round(entered.reduce((s, r) => s + r.target, 0));
+    const totalDiff = round(entered.reduce((s, r) => s + r.diff, 0));
+    const hit = entered.filter((r) => isDayDone(r)).length;
+    const pct = entered.length ? Math.round((hit / entered.length) * 100) : 0;
+    const avg = entered.length ? round(totalDone / entered.length) : null;
+    let maxR = null, minR = null;
+    for (const r of entered) {
+      if (!maxR || r.done > maxR.done) maxR = r;
+      if (!minR || r.done < minR.done) minR = r;
+    }
+
+    kpis.innerHTML = `
+      <div class="st-box highlight">
+        <span class="st-lbl">Tổng đã thực hiện</span>
+        <span class="st-val">${fmt(totalDone)}</span>
+        <span class="st-sub">${entered.length} ngày đã nhập</span>
+      </div>
+      <div class="st-box">
+        <span class="st-lbl">Tổng chỉ tiêu</span>
+        <span class="st-val">${fmt(totalTarget)}</span>
+        <span class="st-sub">Trong ${entered.length} ngày nhập</span>
+      </div>
+      <div class="st-box">
+        <span class="st-lbl">Tổng Dư/Nợ kỳ</span>
+        <span class="st-val ${signClass(totalDiff)}">${entered.length ? signed(totalDiff) : '—'}</span>
+        <span class="st-sub">${entered.length ? 'Lũy kế cuối: ' + signed(entered[entered.length - 1].cum) : 'Chưa có dữ liệu'}</span>
+      </div>
+      <div class="st-box">
+        <span class="st-lbl">Hoàn thành</span>
+        <span class="st-val">${entered.length ? pct + '%' : '—'}</span>
+        <span class="st-sub">${hit}/${entered.length} ngày đạt</span>
+      </div>
+      <div class="st-box">
+        <span class="st-lbl">Trung bình / ngày</span>
+        <span class="st-val">${avg == null ? '—' : fmt(avg)}</span>
+        <span class="st-sub">Tính trên ngày đã nhập</span>
+      </div>
+      <div class="st-box">
+        <span class="st-lbl">Cao nhất / Thấp nhất</span>
+        <span class="st-val">${maxR ? fmt(maxR.done) + ' / ' + fmt(minR.done) : '—'}</span>
+        <span class="st-sub">${maxR ? fmtDate(maxR.date) + ' · ' + fmtDate(minR.date) : 'Chưa có dữ liệu'}</span>
+      </div>`;
+
+    if (!entered.length) {
+      wrap.innerHTML = `<div class="st-empty">Chưa có dữ liệu nào trong <b>${escapeHtml(period.label)}</b>.</div>`;
+      return;
+    }
+
+    if (statsMode === 'year') {
+      const byMonth = new Map();
+      for (const r of entered) {
+        const k = r.date.slice(0, 7);
+        let m = byMonth.get(k);
+        if (!m) { m = { key: k, days: 0, target: 0, done: 0, diff: 0, hit: 0, endCum: null }; byMonth.set(k, m); }
+        m.days++;
+        m.target = round(m.target + r.target);
+        m.done = round(m.done + r.done);
+        m.diff = round(m.diff + r.diff);
+        if (isDayDone(r)) m.hit++;
+        m.endCum = r.cum;
+      }
+      wrap.innerHTML = `<table class="st-table"><thead><tr>
+        <th>Tháng</th><th class="num">Ngày nhập</th><th class="num">Chỉ tiêu</th><th class="num">Đã TH</th><th class="num">Dư/Nợ</th><th class="num">Lũy kế cuối</th><th class="num">Hoàn thành</th>
+      </tr></thead><tbody>${[...byMonth.values()].map((m) => `<tr>
+        <td><b>Tháng ${m.key.slice(5)}/${m.key.slice(0, 4)}</b></td>
+        <td class="num">${m.days}</td>
+        <td class="num">${fmt(m.target)}</td>
+        <td class="num"><b>${fmt(m.done)}</b></td>
+        <td class="num ${signClass(m.diff)}">${signed(m.diff)}</td>
+        <td class="num ${signClass(m.endCum)}"><b>${signed(m.endCum)}</b></td>
+        <td class="num">${m.hit}/${m.days}</td>
+      </tr>`).join('')}</tbody></table>`;
+    } else if (statsMode === 'month' || rows.length > 14) {
+      const weeks = groupRowsToWeeks(rows).filter((w) => w.entered > 0);
+      wrap.innerHTML = `<table class="st-table"><thead><tr>
+        <th>Tuần</th><th class="num">Ngày nhập</th><th class="num">Chỉ tiêu</th><th class="num">Đã TH</th><th class="num">Dư/Nợ</th><th class="num">Lũy kế cuối</th><th class="num">Hoàn thành</th>
+      </tr></thead><tbody>${weeks.map((w) => `<tr>
+        <td><b>${w.label}</b></td>
+        <td class="num">${w.entered}</td>
+        <td class="num">${fmt(w.totalTarget)}</td>
+        <td class="num"><b>${fmt(w.totalDone)}</b></td>
+        <td class="num ${signClass(w.totalDiff)}">${signed(w.totalDiff)}</td>
+        <td class="num ${signClass(w.endCum)}"><b>${signed(w.endCum)}</b></td>
+        <td class="num">${w.hit}/${w.entered}</td>
+      </tr>`).join('')}</tbody></table>`;
+    } else {
+      wrap.innerHTML = `<table class="st-table"><thead><tr>
+        <th>Ngày</th><th>Thứ</th><th class="num">Chỉ tiêu</th><th class="num">Đã TH</th><th class="num">Trong ngày</th><th class="num">Lũy kế</th><th style="text-align:center">Trạng thái</th>
+      </tr></thead><tbody>${entered.map((r) => `<tr>
+        <td>${fmtDate(r.date, true)}</td>
+        <td>${DOW[r.dow]}</td>
+        <td class="num">${fmt(r.target)}</td>
+        <td class="num"><b>${fmt(r.done)}</b></td>
+        <td class="num ${signClass(r.diff)}">${signed(r.diff)}</td>
+        <td class="num ${signClass(r.cum)}"><b>${signed(r.cum)}</b></td>
+        <td style="text-align:center"><span class="status-badge ${isDayDone(r) ? 'ok' : 'fail'}">${isDayDone(r) ? 'Hoàn thành' : 'Chưa hoàn thành'}</span></td>
+      </tr>`).join('')}</tbody></table>`;
+    }
+  }
+
+  function exportStatsExcel() {
+    const period = getStatsPeriod();
+    if (!period || !period.rows.length) {
+      toast('Không có dữ liệu trong khoảng thời gian đã chọn');
+      return;
+    }
+    const weeks = groupRowsToWeeks(period.rows);
+    const lastWithCum = [...period.rows].reverse().find((r) => r.cum != null);
+    const endBal = lastWithCum ? lastWithCum.cum : period.opening;
+    exportExcelRows(weeks, `Thống kê: ${period.label}`, period.opening, endBal, `KPI_ThongKe_${period.fileTag}.xlsx`);
+  }
+
   /* ---------------- Table & Toolbar Actions ---------------- */
   function addWeek() {
     const last = state.days[state.days.length - 1].date;
@@ -1397,22 +1606,6 @@
     saveNow();
     render();
     toast(`Đã xóa ${lastWeek.label}`);
-  }
-
-  function changeStartDate(v) {
-    if (!isISODate(v)) return;
-    const mon = mondayOf(v);
-    if (mon === state.days[0].date) { $('#startDateInput').value = mon; return; }
-    const hasData = state.days.some((d) => d.done != null);
-    if (hasData && !confirm(`Dời toàn bộ dữ liệu để bắt đầu từ Thứ hai ${fmtDate(mon, true)}?`)) {
-      $('#startDateInput').value = state.days[0].date;
-      return;
-    }
-    state.days = state.days.map((d, i) => ({ date: addDays(mon, i), done: d.done, target: d.target, prev: d.prev }));
-    state.filter = 'all';
-    saveNow();
-    render();
-    toast(`Ngày bắt đầu: ${fmtDate(mon, true)}`);
   }
 
   function lockEnteredTargets(prevTarget) {
@@ -1531,7 +1724,7 @@
     $('#passwordForm').addEventListener('submit', handleChangePassword);
 
     // Admin Modal
-    document.querySelectorAll('.tab-btn').forEach((b) => {
+    document.querySelectorAll('#adminModal .tab-btn').forEach((b) => {
       b.addEventListener('click', () => switchAdminTab(b.dataset.atab));
     });
     $('#createUserForm').addEventListener('submit', handleCreateUser);
@@ -1540,6 +1733,18 @@
     $('#testCloudBtn').addEventListener('click', handleTestCloud);
     $('#cloudConfigForm').addEventListener('submit', handleSaveCloud);
     $('#downloadCfgBtn').addEventListener('click', handleDownloadConfigJs);
+
+    // Statistics Modal
+    $('#openStatsBtn').addEventListener('click', openStatsModal);
+    document.querySelectorAll('#statsTabs .tab-btn').forEach((b) => {
+      b.addEventListener('click', () => switchStatsMode(b.dataset.smode));
+    });
+    $('#stWeekSelect').addEventListener('change', renderStats);
+    $('#stMonthInput').addEventListener('change', renderStats);
+    $('#stYearSelect').addEventListener('change', renderStats);
+    $('#stFrom').addEventListener('change', renderStats);
+    $('#stTo').addEventListener('change', renderStats);
+    $('#stExportBtn').addEventListener('click', exportStatsExcel);
 
     // Table interactions
     const tbody = $('#tbody');
@@ -1644,7 +1849,6 @@
     $('#addWeekBtn').addEventListener('click', addWeek);
     $('#exportBtn').addEventListener('click', exportExcel);
     $('#removeWeekBtn').addEventListener('click', removeLastWeek);
-    $('#startDateInput').addEventListener('change', (e) => changeStartDate(e.target.value));
     $('#restoreInput').addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
       if (f) restore(f);
@@ -1721,6 +1925,7 @@
     isoWeek,
     openCustomDateModal,
     openBackupModal,
-    openAdminModal
+    openAdminModal,
+    openStatsModal
   };
 })();
