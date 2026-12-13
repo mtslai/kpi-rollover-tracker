@@ -120,7 +120,7 @@
 
   /* ---------------- KPI State ---------------- */
   function makeDays(start, n) {
-    return Array.from({ length: n }, (_, i) => ({ date: addDays(start, i), done: null, target: null }));
+    return Array.from({ length: n }, (_, i) => ({ date: addDays(start, i), done: null, target: null, prev: null }));
   }
 
   function defaultState() {
@@ -130,6 +130,7 @@
       updatedAt: 0,
       target: DEFAULT_TARGET,
       initialBalance: DEFAULT_INITIAL,
+      useInitialForNext: false,
       filter: 'all',
       days: makeDays(start, 21)
     };
@@ -143,6 +144,7 @@
       updatedAt: Number(s.updatedAt) || 0,
       target: toNum(s.target, DEFAULT_TARGET),
       initialBalance: toNum(s.initialBalance, DEFAULT_INITIAL),
+      useInitialForNext: Boolean(s.useInitialForNext),
       filter: typeof s.filter === 'string' ? s.filter : 'all',
       days: []
     };
@@ -151,7 +153,7 @@
 
     const map = new Map(valid.map((d) => [
       d.date,
-      { done: toNum(d.done, null), target: toNum(d.target, null) }
+      { done: toNum(d.done, null), target: toNum(d.target, null), prev: toNum(d.prev, null) }
     ]));
     const dates = valid.map((d) => d.date).sort();
     const start = mondayOf(dates[0]);
@@ -161,7 +163,8 @@
       out.days.push({
         date: cur,
         done: hit ? hit.done : null,
-        target: hit ? hit.target : null
+        target: hit ? hit.target : null,
+        prev: hit ? hit.prev : null
       });
     }
     return out;
@@ -354,9 +357,10 @@
         done: d.done, target: dayTarget, customTarget, diff: null, prev: null, cum: null
       };
       if (d.done != null) {
+        const dayPrev = d.prev != null ? d.prev : prev;
         r.diff = round(d.done - dayTarget);
-        r.prev = prev;
-        r.cum = round(prev + r.diff);
+        r.prev = dayPrev;
+        r.cum = round(dayPrev + r.diff);
         prev = r.cum;
         last = r;
       }
@@ -491,13 +495,13 @@
         html += `<td class="col-date" data-edit-date="${r.date}" title="Bấm để sửa chỉ tiêu ngày này" style="cursor:pointer"><span class="dow-inline">${DOW[r.dow]}</span><span class="d">${fmtDate(r.date)}<span class="yr">/${r.date.slice(0, 4)}</span></span>${r.date === today ? '<span class="today-pill">Hôm nay</span>' : ''}${ctBadge}</td>`;
         html += `<td class="col-dow">${DOW_FULL[r.dow]}</td>`;
         html += `<td class="col-done"><input class="done-input" type="number" inputmode="decimal" step="any" data-i="${r.i}" value="${r.done ?? ''}" placeholder="—" aria-label="Đã thực hiện ${DOW_FULL[r.dow]} ${fmtDate(r.date, true)}"></td>`;
-        html += '<td class="num c-diff"></td><td class="num c-prev"></td><td class="num c-cum"></td></tr>';
+        html += '<td class="num c-diff"></td><td class="num c-prev"></td><td class="num c-cum"></td><td class="col-status c-status"></td></tr>';
       });
       html += `<tr class="week-sum" data-w="${w.key}">` +
         '<td class="col-week">Σ</td>' +
         `<td class="col-date"><span class="sum-label">Tổng ${w.label}</span><span class="sum-sub c-wsub"></span></td>` +
         '<td class="col-dow"></td>' +
-        '<td class="num c-wdone"></td><td class="num c-wdiff"></td><td class="num c-wprev"></td><td class="num c-wcum"></td></tr>';
+        '<td class="num c-wdone"></td><td class="num c-wdiff"></td><td class="num c-wprev"></td><td class="num c-wcum"></td><td class="col-status c-wstatus"></td></tr>';
     }
     $('#tbody').innerHTML = html;
     refreshTableValues();
@@ -519,6 +523,12 @@
       setCell(tr.querySelector('.c-diff'), r.diff);
       setCell(tr.querySelector('.c-prev'), r.prev);
       setCell(tr.querySelector('.c-cum'), r.cum);
+      const st = tr.querySelector('.c-status');
+      if (st) {
+        if (r.done == null) st.innerHTML = '';
+        else if (r.diff >= 0) st.innerHTML = '<span class="status-badge ok">Hoàn thành</span>';
+        else st.innerHTML = '<span class="status-badge fail">Chưa hoàn thành</span>';
+      }
     });
     tbody.querySelectorAll('tr.week-sum').forEach((tr) => {
       const w = calc.weeks.find((x) => x.key === tr.dataset.w);
@@ -529,6 +539,8 @@
       setCell(tr.querySelector('.c-wcum'), w.endCum);
       tr.querySelector('.c-wprev').textContent = '';
       tr.querySelector('.c-wsub').textContent = w.entered ? `${w.entered}/${w.rows.length} ngày · đạt ${w.hit}` : 'Chưa có dữ liệu';
+      const ws = tr.querySelector('.c-wstatus');
+      if (ws) ws.textContent = w.entered ? `${w.hit}/${w.entered} đạt` : '';
     });
   }
 
@@ -715,13 +727,13 @@
       const newStart = mondayOf(date);
       const prepend = [];
       for (let cur = newStart; cur < first; cur = addDays(cur, 1)) {
-        prepend.push({ date: cur, done: null, target: null });
+        prepend.push({ date: cur, done: null, target: null, prev: null });
       }
       state.days = prepend.concat(state.days);
     } else if (date > last) {
       const newEnd = addDays(mondayOf(date), 6);
       for (let cur = addDays(last, 1); cur <= newEnd; cur = addDays(cur, 1)) {
-        state.days.push({ date: cur, done: null, target: null });
+        state.days.push({ date: cur, done: null, target: null, prev: null });
       }
     }
   }
@@ -735,11 +747,17 @@
 
     ensureDateInState(date);
     const entry = state.days.find((d) => d.date === date);
+    const wasEmpty = entry.done == null;
     entry.done = done;
     if (done != null) {
       entry.target = rawTarget != null ? rawTarget : (entry.target != null ? entry.target : state.target);
+      if (wasEmpty && state.useInitialForNext) {
+        entry.prev = state.initialBalance;
+        state.useInitialForNext = false;
+      }
     } else {
       entry.target = (rawTarget != null && rawTarget !== state.target) ? rawTarget : null;
+      entry.prev = null;
     }
 
     const w = isoWeek(date);
@@ -896,7 +914,7 @@
         owner: viewingUser,
         target: state.target,
         initialBalance: opening,
-        days: rows.map((r) => ({ date: r.date, done: r.done, target: r.customTarget }))
+        days: rows.map((r) => ({ date: r.date, done: r.done, target: r.customTarget, prev: state.days[r.i] ? state.days[r.i].prev : null }))
       };
       filename = `KPI_Backup_${from}_to_${to}.json`;
     }
@@ -910,7 +928,7 @@
     for (const r of rows) {
       let w = weeks[weeks.length - 1];
       if (!w || w.key !== r.wkey) {
-        w = { key: r.wkey, week: r.week, year: r.year, rows: [], totalDone: 0, totalDiff: 0, totalTarget: 0, endCum: null, entered: 0 };
+        w = { key: r.wkey, week: r.week, year: r.year, rows: [], totalDone: 0, totalDiff: 0, totalTarget: 0, endCum: null, entered: 0, hit: 0 };
         weeks.push(w);
       }
       w.rows.push(r);
@@ -920,6 +938,7 @@
         w.totalTarget = round(w.totalTarget + r.target);
         w.endCum = r.cum;
         w.entered++;
+        if (r.diff >= 0) w.hit++;
       }
     }
     const multiYear = new Set(weeks.map((w) => w.year)).size > 1;
@@ -946,6 +965,7 @@
             if (entry) {
               entry.done = toNum(d.done, null);
               entry.target = toNum(d.target, null);
+              entry.prev = toNum(d.prev, null);
             }
           }
           saveNow();
@@ -980,10 +1000,13 @@
         cell('Tổng dư/nợ cuối kỳ:', S.LABEL), cell(curBal, S.SIGNED_BOLD)],
       [cell('Phạm vi:', S.LABEL), cell(scopeText), null, null, null, null, cell('Ngày xuất:', S.LABEL), cell(nowStr)],
       [],
-      ['Tuần', 'Ngày', 'Thứ', 'Chỉ tiêu', 'Đã thực hiện', 'Dư/Nợ trong ngày', 'Dư/Nợ từ hôm trước', 'Dư/Nợ lũy kế'].map((h) => cell(h, S.HEADER))
+      ['Tuần', 'Ngày', 'Thứ', 'Chỉ tiêu', 'Đã thực hiện', 'Dư/Nợ trong ngày', 'Dư/Nợ từ hôm trước', 'Dư/Nợ lũy kế', 'Trạng thái'].map((h) => cell(h, S.HEADER))
     ];
     for (const w of weeks) {
       for (const r of w.rows) {
+        const statusCell = r.done == null
+          ? cell('', S.TEXT_CENTER)
+          : (r.diff >= 0 ? cell('Hoàn thành', S.STATUS_OK) : cell('Chưa hoàn thành', S.STATUS_FAIL));
         rows.push([
           cell(w.label, S.TEXT_CENTER),
           cell(fmtDate(r.date, true), S.TEXT_CENTER),
@@ -992,7 +1015,8 @@
           cell(r.done, S.NUM),
           cell(r.diff, S.SIGNED),
           cell(r.prev, S.SIGNED),
-          cell(r.cum, S.SIGNED)
+          cell(r.cum, S.SIGNED),
+          statusCell
         ]);
       }
       rows.push([
@@ -1003,15 +1027,16 @@
         cell(w.entered ? w.totalDone : null, S.SUM_NUM),
         cell(w.entered ? w.totalDiff : null, S.SUM_SIGNED),
         cell('', S.SUM_TEXT),
-        cell(w.endCum, S.SUM_SIGNED)
+        cell(w.endCum, S.SUM_SIGNED),
+        cell(w.entered ? `${w.hit}/${w.entered} đạt` : '', S.SUM_TEXT)
       ]);
     }
 
     const bytes = XlsxLite.build({
       sheetName: 'KPI Tracker',
-      cols: [14, 13, 11, 10, 14, 18, 20, 16],
+      cols: [14, 13, 11, 10, 14, 18, 20, 16, 18],
       rows,
-      merges: ['A1:H1', 'B3:F3'],
+      merges: ['A1:I1', 'B3:F3'],
       freezeRows: 5
     });
     XlsxLite.download(filename, bytes);
@@ -1381,7 +1406,7 @@
       $('#startDateInput').value = state.days[0].date;
       return;
     }
-    state.days = state.days.map((d, i) => ({ date: addDays(mon, i), done: d.done, target: d.target }));
+    state.days = state.days.map((d, i) => ({ date: addDays(mon, i), done: d.done, target: d.target, prev: d.prev }));
     state.filter = 'all';
     saveNow();
     render();
@@ -1392,6 +1417,18 @@
     for (const d of state.days) {
       if (d.done != null && d.target == null) d.target = prevTarget;
     }
+  }
+
+  function lockEnteredBalances() {
+    const curCalc = calc || compute();
+    let anyEntered = false;
+    for (const r of curCalc.rows) {
+      if (r.done != null) {
+        anyEntered = true;
+        if (state.days[r.i].prev == null) state.days[r.i].prev = r.prev;
+      }
+    }
+    if (anyEntered) state.useInitialForNext = true;
   }
 
   function setNumberField(field, raw) {
@@ -1406,6 +1443,13 @@
       renderFilters();
       renderTable();
       renderChart();
+      return true;
+    }
+    if (field === 'initialBalance' && n !== state.initialBalance) {
+      lockEnteredBalances();
+      state.initialBalance = n;
+      save();
+      refresh();
       return true;
     }
     state[field] = n;
@@ -1506,13 +1550,21 @@
       if (!inp) return;
       if (inp.validity && inp.validity.badInput) return;
       const i = +inp.dataset.i;
+      const wasEmpty = state.days[i].done == null;
       if (inp.value === '') {
         state.days[i].done = null;
         state.days[i].target = null;
+        state.days[i].prev = null;
       } else {
         const val = toNum(inp.value, null);
         state.days[i].done = val;
-        if (val != null && state.days[i].target == null) state.days[i].target = state.target;
+        if (val != null) {
+          if (state.days[i].target == null) state.days[i].target = state.target;
+          if (wasEmpty && state.useInitialForNext) {
+            state.days[i].prev = state.initialBalance;
+            state.useInitialForNext = false;
+          }
+        }
       }
       save();
       refresh();
@@ -1572,6 +1624,11 @@
           renderFilters();
           renderTable();
           renderChart();
+        } else if (f === 'initialBalance') {
+          lockEnteredBalances();
+          state.initialBalance = nextVal;
+          save();
+          refresh();
         } else {
           state[f] = nextVal;
           save();

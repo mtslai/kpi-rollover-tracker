@@ -115,23 +115,29 @@
     SUM_SIGNED: 8,
     LABEL: 9,
     SIGNED_BOLD: 10,
-    TEXT_CENTER: 11
+    TEXT_CENTER: 11,
+    STATUS_OK: 12,
+    STATUS_FAIL: 13
   };
 
   const STYLES_XML = HEAD +
     `<styleSheet xmlns="${NS}">` +
     '<numFmts count="1"><numFmt numFmtId="164" formatCode="+General;[Red]-General;0"/></numFmts>' +
-    '<fonts count="4">' +
+    '<fonts count="6">' +
       '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
       '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
       '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>' +
       '<font><b/><sz val="14"/><color rgb="FF3730A3"/><name val="Calibri"/><family val="2"/></font>' +
+      '<font><b/><sz val="11"/><color rgb="FF15803D"/><name val="Calibri"/><family val="2"/></font>' +
+      '<font><b/><sz val="11"/><color rgb="FFDC2626"/><name val="Calibri"/><family val="2"/></font>' +
     '</fonts>' +
-    '<fills count="4">' +
+    '<fills count="6">' +
       '<fill><patternFill patternType="none"/></fill>' +
       '<fill><patternFill patternType="gray125"/></fill>' +
       '<fill><patternFill patternType="solid"><fgColor rgb="FF4F46E5"/><bgColor indexed="64"/></patternFill></fill>' +
       '<fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/><bgColor indexed="64"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill>' +
     '</fills>' +
     '<borders count="2">' +
       '<border><left/><right/><top/><bottom/><diagonal/></border>' +
@@ -139,7 +145,7 @@
       '<top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border>' +
     '</borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="12">' +
+    '<cellXfs count="14">' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +                                                       // 0 default
       '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +                                         // 1 title
       '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' + // 2 header
@@ -152,6 +158,8 @@
       '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +                                         // 9 label
       '<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment horizontal="left"/></xf>' + // 10 signed bold
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' + // 11 text center
+      '<xf numFmtId="0" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' + // 12 status ok
+      '<xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>' + // 13 status fail
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';

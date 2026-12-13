@@ -332,6 +332,15 @@ tr.flash-row td { animation: rowFlash 1.2s ease; }
 .zero { color: var(--muted); font-weight: 600; }
 .c-cum, .c-wcum { font-weight: 800 !important; }
 
+th.col-status, td.col-status { text-align: center; }
+.status-badge {
+  display: inline-block; padding: 3px 9px; border-radius: 999px;
+  font-size: .76rem; font-weight: 700; white-space: nowrap;
+}
+.status-badge.ok { background: rgba(22, 163, 74, .14); color: var(--pos); }
+.status-badge.fail { background: rgba(220, 38, 38, .12); color: var(--neg); }
+.c-wstatus { font-size: .78rem; color: var(--muted); font-weight: 700; }
+
 tr.week-sum td {
   background: var(--sum-bg); font-weight: 800; border-bottom: 2px solid var(--border);
   padding-top: 10px; padding-bottom: 10px;
@@ -490,7 +499,8 @@ kbd {
   .kpi-table td { padding: 6px 6px; }
   .kpi-table .col-date { padding-left: 12px; }
   .kpi-table th:last-child, .kpi-table td:last-child { padding-right: 12px; }
-  .done-input { width: 64px; padding: 6px 7px; }
+  .done-input { width: 58px; padding: 6px 6px; }
+  .status-badge { padding: 2px 6px; font-size: .68rem; }
   .today-pill { display: none; }
   tr.week-sum .sum-sub { font-size: .66rem; }
   .table-note { padding: 10px 12px 6px; }
