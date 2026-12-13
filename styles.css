@@ -157,12 +157,6 @@ h1 { font-size: 1.25rem; margin: 0; letter-spacing: -.01em; }
 .logout-pill { color: var(--muted); }
 .logout-pill:hover { border-color: var(--neg); color: var(--neg); }
 
-.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.sync-pill.synced .sync-dot { background: #22c55e; }
-.sync-pill.syncing .sync-dot { background: #f59e0b; animation: pulse 1s infinite; }
-.sync-pill.error .sync-dot { background: #ef4444; }
-@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-
 .view-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent);

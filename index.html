@@ -64,10 +64,6 @@
       </div>
       <div class="topbar-right">
         <div class="today-label" id="todayLabel"></div>
-        <button type="button" class="pill-btn sync-pill" id="syncBtn" title="Đồng bộ dữ liệu">
-          <span class="sync-dot" id="syncDot"></span>
-          <span id="syncText">Lưu cục bộ</span>
-        </button>
         <button type="button" class="pill-btn admin-pill" id="adminBtn" hidden title="Quản trị hệ thống">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           Quản trị
@@ -101,7 +97,7 @@
           <input id="targetInput" type="number" inputmode="decimal" step="any">
           <button type="button" class="step-btn" data-field="target" data-delta="1" aria-label="Tăng chỉ tiêu">+</button>
         </div>
-        <div class="hint">Áp dụng cho ngày không đặt chỉ tiêu riêng</div>
+        <div class="hint">Chỉ áp dụng cho ngày mới (không đổi dữ liệu cũ)</div>
       </div>
 
       <div class="card stat-card">

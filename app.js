@@ -204,28 +204,38 @@
   let state = defaultState();
   let calc = null;
 
-  /* ---------------- Cloud Sync ---------------- */
+  /* ---------------- Cloud Sync (Auto) ---------------- */
   let saveTimer = null;
   let cloudTimer = null;
-
-  function setSyncUI(status, text) {
-    const btn = $('#syncBtn');
-    const lbl = $('#syncText');
-    if (!btn || !lbl) return;
-    btn.classList.remove('synced', 'syncing', 'error');
-    if (status) btn.classList.add(status);
-    lbl.textContent = text;
-  }
+  let autoSyncTimer = null;
+  let pendingPush = false;
+  let pulling = false;
 
   function updateSyncBadgeIdle() {
+    const foot = $('#footNote');
+    if (!foot) return;
     if (!CloudDB.isConfigured()) {
-      setSyncUI('', 'Lưu cục bộ');
-      $('#footNote').textContent = 'Đang lưu cục bộ trên thiết bị này. Admin có thể kết nối Cloud Database để đồng bộ mọi thiết bị.';
+      foot.textContent = 'Đang lưu cục bộ trên thiết bị này. Admin có thể kết nối Cloud Database để đồng bộ mọi thiết bị.';
     } else {
       const p = CloudDB.getConfig().provider === 'firebase' ? 'Firebase' : 'Supabase';
-      setSyncUI('synced', `Cloud (${p})`);
-      $('#footNote').textContent = `Dữ liệu đang được đồng bộ tự động qua ${p} Cloud Database.`;
+      foot.textContent = `Dữ liệu tự động đồng bộ qua ${p} Cloud Database trên mọi thiết bị.`;
     }
+  }
+
+  function startAutoSync() {
+    stopAutoSync();
+    if (!CloudDB.isConfigured()) return;
+    autoSyncTimer = setInterval(() => {
+      if (document.visibilityState !== 'visible' || !currentUser || !viewingUser || pendingPush || pulling) return;
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA')) return;
+      syncUsersFromCloud();
+      pullDataFromCloud(viewingUser, true);
+    }, 10000);
+  }
+
+  function stopAutoSync() {
+    if (autoSyncTimer) { clearInterval(autoSyncTimer); autoSyncTimer = null; }
   }
 
   async function syncUsersFromCloud() {
@@ -253,20 +263,17 @@
     saveUsersLocal(usersDoc);
     if (!CloudDB.isConfigured()) return;
     try {
-      setSyncUI('syncing', 'Đang đồng bộ…');
       await CloudDB.set('users', usersDoc);
-      updateSyncBadgeIdle();
-    } catch (e) {
-      setSyncUI('error', 'Lỗi đồng bộ');
-    }
+    } catch (e) { /* retry on next sync */ }
   }
 
   async function pullDataFromCloud(username, silent = true) {
-    if (!CloudDB.isConfigured() || !username) { updateSyncBadgeIdle(); return; }
+    if (!CloudDB.isConfigured() || !username || pendingPush || pulling) { updateSyncBadgeIdle(); return; }
+    pulling = true;
     const cloudKey = 'kpi_' + userKey(username);
     try {
-      setSyncUI('syncing', 'Đang đồng bộ…');
       const remote = await CloudDB.get(cloudKey);
+      if (username !== viewingUser || pendingPush) return;
       if (remote && Array.isArray(remote.days)) {
         const clean = sanitizeState(remote);
         if (clean.updatedAt > state.updatedAt) {
@@ -290,24 +297,23 @@
       }
       updateSyncBadgeIdle();
     } catch (e) {
-      setSyncUI('error', 'Lỗi đồng bộ');
       if (!silent) toast('Không thể kết nối Cloud Database');
+    } finally {
+      pulling = false;
     }
   }
 
   function scheduleCloudPush() {
     if (!CloudDB.isConfigured() || !viewingUser) return;
     clearTimeout(cloudTimer);
-    setSyncUI('syncing', 'Đang đồng bộ…');
+    pendingPush = true;
     const targetUser = viewingUser;
     cloudTimer = setTimeout(async () => {
       try {
         await CloudDB.set('kpi_' + userKey(targetUser), state);
-        updateSyncBadgeIdle();
-      } catch (e) {
-        setSyncUI('error', 'Lỗi đồng bộ');
-      }
-    }, 450);
+      } catch (e) { /* offline — will push on next sync */ }
+      finally { pendingPush = false; }
+    }, 350);
   }
 
   function save() {
@@ -678,7 +684,7 @@
     const found = state.days.find((d) => d.date === date);
     $('#cdDone').value = found && found.done != null ? found.done : '';
     $('#cdTarget').placeholder = `Mặc định (${fmt(state.target)})`;
-    $('#cdTarget').value = found && found.target != null ? found.target : '';
+    $('#cdTarget').value = (found && found.target != null && found.target !== state.target) ? found.target : '';
     updateCustomDatePreview();
   }
 
@@ -726,12 +732,15 @@
     if (!isISODate(date)) { toast('Vui lòng chọn ngày hợp lệ'); return; }
     const done = toNum($('#cdDone').value, null);
     const rawTarget = toNum($('#cdTarget').value, null);
-    const customTarget = (rawTarget != null && rawTarget !== state.target) ? rawTarget : null;
 
     ensureDateInState(date);
     const entry = state.days.find((d) => d.date === date);
     entry.done = done;
-    entry.target = customTarget;
+    if (done != null) {
+      entry.target = rawTarget != null ? rawTarget : (entry.target != null ? entry.target : state.target);
+    } else {
+      entry.target = (rawTarget != null && rawTarget !== state.target) ? rawTarget : null;
+    }
 
     const w = isoWeek(date);
     const wkey = `${w.year}-W${pad(w.week)}`;
@@ -1057,6 +1066,7 @@
     updateSyncBadgeIdle();
     render();
     await pullDataFromCloud(viewingUser, true);
+    startAutoSync();
   }
 
   async function handleLogin(e) {
@@ -1093,6 +1103,7 @@
   }
 
   function handleLogout() {
+    stopAutoSync();
     saveNow();
     saveSession(null, true);
     currentUser = null;
@@ -1317,7 +1328,9 @@
     if (CloudDB.isConfigured()) {
       await syncUsersFromCloud();
       await pullDataFromCloud(viewingUser, false);
+      startAutoSync();
     } else {
+      stopAutoSync();
       toast('Đã chuyển về chế độ lưu cục bộ');
     }
     closeModal('adminModal');
@@ -1375,9 +1388,26 @@
     toast(`Ngày bắt đầu: ${fmtDate(mon, true)}`);
   }
 
+  function lockEnteredTargets(prevTarget) {
+    for (const d of state.days) {
+      if (d.done != null && d.target == null) d.target = prevTarget;
+    }
+  }
+
   function setNumberField(field, raw) {
     const n = toNum(raw, null);
     if (n == null) return false;
+    if (field === 'target' && n !== state.target) {
+      lockEnteredTargets(state.target);
+      state.target = n;
+      save();
+      calc = compute();
+      renderHeader();
+      renderFilters();
+      renderTable();
+      renderChart();
+      return true;
+    }
     state[field] = n;
     save();
     refresh();
@@ -1414,15 +1444,6 @@
     $('#logoutBtn').addEventListener('click', handleLogout);
     $('#accountBtn').addEventListener('click', openPasswordModal);
     $('#adminBtn').addEventListener('click', () => openAdminModal('users'));
-    $('#syncBtn').addEventListener('click', async () => {
-      if (!CloudDB.isConfigured()) {
-        if (currentUser && currentUser.role === 'admin') openAdminModal('cloud');
-        else toast('Chưa kết nối Cloud Database (liên hệ Admin)');
-        return;
-      }
-      await syncUsersFromCloud();
-      await pullDataFromCloud(viewingUser, false);
-    });
     $('#backToSelfBtn').addEventListener('click', async () => {
       saveNow();
       viewingUser = currentUser.username;
@@ -1485,7 +1506,14 @@
       if (!inp) return;
       if (inp.validity && inp.validity.badInput) return;
       const i = +inp.dataset.i;
-      state.days[i].done = inp.value === '' ? null : toNum(inp.value, null);
+      if (inp.value === '') {
+        state.days[i].done = null;
+        state.days[i].target = null;
+      } else {
+        const val = toNum(inp.value, null);
+        state.days[i].done = val;
+        if (val != null && state.days[i].target == null) state.days[i].target = state.target;
+      }
       save();
       refresh();
     });
@@ -1534,9 +1562,21 @@
     document.querySelectorAll('.step-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const f = btn.dataset.field;
-        state[f] = round(state[f] + Number(btn.dataset.delta));
-        save();
-        refresh();
+        const nextVal = round(state[f] + Number(btn.dataset.delta));
+        if (f === 'target') {
+          lockEnteredTargets(state.target);
+          state.target = nextVal;
+          save();
+          calc = compute();
+          renderHeader();
+          renderFilters();
+          renderTable();
+          renderChart();
+        } else {
+          state[f] = nextVal;
+          save();
+          refresh();
+        }
         const inp = f === 'target' ? $('#targetInput') : $('#initialInput');
         inp.value = state[f];
       });
@@ -1578,11 +1618,18 @@
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && currentUser && viewingUser) {
+        syncUsersFromCloud();
         pullDataFromCloud(viewingUser, true);
       }
     });
-    window.addEventListener('online', () => {
+    window.addEventListener('focus', () => {
       if (currentUser && viewingUser) pullDataFromCloud(viewingUser, true);
+    });
+    window.addEventListener('online', () => {
+      if (currentUser && viewingUser) {
+        syncUsersFromCloud();
+        pullDataFromCloud(viewingUser, true);
+      }
     });
     window.addEventListener('beforeunload', saveNow);
   }
